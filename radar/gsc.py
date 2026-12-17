@@ -5,6 +5,7 @@ property. Requires: pip install '.[gsc]'.
 """
 from __future__ import annotations
 
+import json
 import os
 from datetime import date, timedelta
 
@@ -13,10 +14,13 @@ def fetch_gsc(property_url: str, days: int = 28, row_limit: int = 250) -> dict:
     from google.oauth2 import service_account
     from googleapiclient.discovery import build
 
-    creds = service_account.Credentials.from_service_account_file(
-        os.environ["GSC_SERVICE_ACCOUNT_FILE"],
-        scopes=["https://www.googleapis.com/auth/webmasters.readonly"],
-    )
+    scopes = ["https://www.googleapis.com/auth/webmasters.readonly"]
+    if os.getenv("GSC_SERVICE_ACCOUNT_JSON"):  # whole key JSON in one env var (cloud secrets)
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(os.environ["GSC_SERVICE_ACCOUNT_JSON"]), scopes=scopes)
+    else:
+        creds = service_account.Credentials.from_service_account_file(
+            os.environ["GSC_SERVICE_ACCOUNT_FILE"], scopes=scopes)
     svc = build("searchconsole", "v1", credentials=creds, cache_discovery=False)
     end = date.today() - timedelta(days=3)  # GSC data lags ~2-3 days
     start = end - timedelta(days=days - 1)
