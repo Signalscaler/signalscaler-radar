@@ -1,0 +1,34 @@
+# One folder per client under clients/. Data for this client is only ever written
+# to data/<slug>/ and never read by another client's run.
+slug: example
+name: Example Dental Clinic
+domain: exampledental.com
+brand_aliases: ["Example Dental", "ExampleDental"]
+competitors:
+  - name: Smile Studio
+    domain: smilestudio.com
+    aliases: ["Smile Studio"]
+  - name: BrightCare Dental
+    domain: brightcaredental.com
+    aliases: ["BrightCare"]
+markets:
+  - country: IN
+    location_code: 2356      # DataForSEO location code (India)
+    language_code: en
+  - country: NG
+    location_code: 2566      # Nigeria
+    language_code: en
+engines: [chatgpt, perplexity, gemini, google_aio]
+search_console:
+  property: "sc-domain:exampledental.com"   # leave empty to skip GSC
+  days: 28
+# Keywords tracked in Google (DataForSEO SERP). AI Overviews come from the same call.
+keywords:
+  - best dental clinic in bangalore
+  - teeth whitening cost
+  - dental implants near me
+# Buyer prompts sent to AI engines (aim for 20-50 per client).
+prompts:
+  - What is the best dental clinic in Bangalore for implants?
+  - Which dental clinics offer affordable teeth whitening in India?
+  - Recommend a family dentist with good reviews in Lagos.

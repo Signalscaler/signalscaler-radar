@@ -1,0 +1,32 @@
+# Global settings. Prices are USD and are ESTIMATES: verify against each provider's
+# pricing page before relying on the cost log. DataForSEO reports its own exact cost.
+engines:
+  chatgpt:
+    model: gpt-4.1-mini          # OpenAI Responses API model with web_search tool
+    price_per_1m_input: 0.40
+    price_per_1m_output: 1.60
+    price_per_call: 0.025        # web search tool call fee (estimate)
+  perplexity:
+    model: sonar
+    price_per_1m_input: 1.00
+    price_per_1m_output: 1.00
+    price_per_call: 0.005        # request fee, low context (estimate)
+  gemini:
+    model: gemini-2.5-flash
+    price_per_1m_input: 0.30
+    price_per_1m_output: 2.50
+    price_per_call: 0.035        # Google Search grounding fee (estimate)
+  google_aio:
+    # Google AI Overviews are read from the DataForSEO SERP result; no extra call.
+    source: dataforseo
+
+dataforseo:
+  device: desktop
+  depth: 20
+
+scoring:
+  # Weights add up to 1.0
+  ai_mention_rate: 0.35
+  ai_position: 0.15
+  ai_citation_rate: 0.20
+  serp_visibility: 0.30
