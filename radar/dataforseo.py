@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 
 import httpx
 
+from .extract import domain_of
 from .http import request_json
 
 URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced"
@@ -32,11 +34,28 @@ def fetch_serp(keyword: str, location_code: int, language_code: str, country: st
         "device": cfg.get("device", "desktop"),
         "depth": cfg.get("depth", 20),
         "load_async_ai_overview": True,
+        "resolve_goto_urls": True,  # Google wraps result links in google.com/goto
     }
     http = client or httpx.Client(timeout=120)
     login, password = os.getenv("DATAFORSEO_LOGIN"), os.getenv("DATAFORSEO_PASSWORD")
     auth = (login, password) if login and password else None  # None: a proxy adds the login
     return parse_serp(request_json(http, "POST", URL, json=[task], auth=auth), keyword, country)
+
+
+_DOMAIN_RE = re.compile(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?=$|[/\s])", re.IGNORECASE)
+
+
+def _site(item: dict, *fallback_fields: str) -> str:
+    """Real domain of a result. If its link is still a Google wrapper, use a label that shows the
+    domain (breadcrumb, source); return "" rather than crediting google.com."""
+    url = item.get("url") or ""
+    if not re.match(r"https?://(www\.)?google\.[a-z.]+/(goto|url|searchviewer)\b", url):
+        return domain_of(url or item.get("domain") or "")
+    for f in fallback_fields:
+        m = _DOMAIN_RE.match((item.get(f) or "").strip())
+        if m:
+            return domain_of(m.group(1))
+    return ""
 
 
 def parse_serp(data: dict, keyword: str, country: str) -> SerpResult:
@@ -50,20 +69,22 @@ def parse_serp(data: dict, keyword: str, country: str) -> SerpResult:
         t = item.get("type")
         if t == "organic":
             res.organic.append({
-                "rank": item.get("rank_group"), "domain": (item.get("domain") or "").removeprefix("www."),
+                "rank": item.get("rank_group"), "domain": _site(item, "breadcrumb", "website_name"),
                 "url": item.get("url"), "title": item.get("title"),
             })
         elif t == "ai_overview":
             res.has_ai_overview = True
             parts = [item.get("markdown") or ""]
+            whole = bool(parts[0])  # the top-level markdown already holds every section
             refs = list(item.get("references") or [])
             for sub in item.get("items") or []:
-                parts.append(sub.get("text") or sub.get("markdown") or "")
+                if not whole:
+                    parts.append(sub.get("text") or sub.get("markdown") or "")
                 refs += sub.get("references") or []
             res.ai_overview_text = "\n".join(p for p in parts if p)
             seen = []
             for ref in refs:
-                d = (ref.get("domain") or ref.get("url") or "").removeprefix("www.")
+                d = _site(ref, "source")
                 if d and d not in seen:
                     seen.append(d)
             res.ai_overview_sources = seen

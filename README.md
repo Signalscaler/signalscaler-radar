@@ -61,5 +61,5 @@ For Search Console, the client adds the service-account email as a restricted us
 ## Status
 
 The pipeline, scoring, report and cost log are tested end to end with mock data (`pytest`).
-Checked against live responses: Perplexity and Search Console (2026-12-29). Not yet: OpenAI, Gemini
-and DataForSEO, which follow the providers' documented response shapes.
+Checked against live responses: Perplexity, Search Console and DataForSEO (2026-12-29). Not yet: OpenAI
+and Gemini, which follow the providers' documented response shapes.

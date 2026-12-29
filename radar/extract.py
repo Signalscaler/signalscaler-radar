@@ -20,6 +20,17 @@ def same_site(a: str, b: str) -> bool:
     return bool(a and b) and (a == b or a.endswith("." + b) or b.endswith("." + a))
 
 
+def visible_text(text: str) -> str:
+    """Drop link targets and citation markers, so a cited site isn't counted as a named brand."""
+    text = re.sub(r"\[ ?Highlight (?:start|end)\]", "", text)
+
+    def label(m):
+        s = m.group(1).strip("[] ")
+        return "" if s.isdigit() or re.fullmatch(r"(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}(?:/\S*)?", s, re.I) else m.group(1)
+
+    return re.sub(r"\[(\[\d+\]|[^\[\]]*)\]\([^)\s]*(?:\s+\"[^\"]*\")?\)", label, text)
+
+
 def _first_pos(text: str, names: list[str], domain: str) -> int | None:
     hits = []
     for n in [*names, domain]:
@@ -40,6 +51,7 @@ def tracked_entities(client: ClientConfig) -> list[dict]:
 
 def analyse_answer(text: str, citations: list[str], client: ClientConfig) -> dict:
     """Returns mentions (ordered by first appearance, 1-based rank) and citation info."""
+    text = visible_text(text)
     found = []
     for ent in tracked_entities(client):
         pos = _first_pos(text, ent["names"], ent["domain"])

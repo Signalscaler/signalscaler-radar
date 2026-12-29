@@ -120,3 +120,24 @@ def test_gsc_top_queries_ranked_by_impressions_when_clicks_tie(monkeypatch):
 
     g = fetch_gsc("sc-domain:acme.com", client=httpx.Client(transport=httpx.MockTransport(handler)))
     assert [q["query"] for q in g["top_queries"]] == ["b", "a"]
+
+
+def test_google_wrapped_links_never_credit_google():
+    goto = "https://google.com/goto?url=CAES"
+    s = parse_serp({"cost": 0.008, "tasks": [{"status_code": 20000, "result": [{"items": [
+        {"type": "organic", "rank_group": 1, "domain": "google.com", "url": goto, "breadcrumb": "https://www.acme.com › aeo"},
+        {"type": "organic", "rank_group": 2, "domain": "google.com", "url": goto, "breadcrumb": "60+ comments", "website_name": "Reddit"},
+        {"type": "organic", "rank_group": 3, "domain": "google.com", "url": "https://www.smile.co/x", "breadcrumb": "x"},
+        {"type": "ai_overview", "references": [
+            {"domain": "google.com", "url": goto, "source": "www.acme.com"},
+            {"domain": "www.google.com", "url": "https://www.google.com/searchviewer/10?svid=C", "source": "Google"}]},
+    ]}]}]}, "k", "US")
+    assert [o["domain"] for o in s.organic] == ["acme.com", "", "smile.co"]
+    assert s.ai_overview_sources == ["acme.com"]
+
+
+def test_citation_link_is_not_a_mention(client):
+    cited = "Try [Smile Co](https://smile.co).[[1]](https://acme.com/a) ([acme.com](https://acme.com/?utm_source=openai))"
+    r = analyse_answer(cited, ["https://acme.com/a"], client)
+    assert r["client_cited"] and not r["client_mentioned"]
+    assert next(e for e in r["entities"] if e["name"] == "Smile Co")["rank"] == 1
