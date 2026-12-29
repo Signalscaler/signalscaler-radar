@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from .http import request_json
+
 URL = "https://api.dataforseo.com/v3/serp/google/organic/live/advanced"
 
 
@@ -32,9 +34,9 @@ def fetch_serp(keyword: str, location_code: int, language_code: str, country: st
         "load_async_ai_overview": True,
     }
     http = client or httpx.Client(timeout=120)
-    r = http.post(URL, json=[task], auth=(os.environ["DATAFORSEO_LOGIN"], os.environ["DATAFORSEO_PASSWORD"]))
-    r.raise_for_status()
-    return parse_serp(r.json(), keyword, country)
+    login, password = os.getenv("DATAFORSEO_LOGIN"), os.getenv("DATAFORSEO_PASSWORD")
+    auth = (login, password) if login and password else None  # None: a proxy adds the login
+    return parse_serp(request_json(http, "POST", URL, json=[task], auth=auth), keyword, country)
 
 
 def parse_serp(data: dict, keyword: str, country: str) -> SerpResult:

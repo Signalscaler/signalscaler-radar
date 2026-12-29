@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gsc = ["google-api-python-client>=2.100", "google-auth>=2.25"]
+gsc = ["google-auth>=2.25", "requests>=2.31"]
 dev = ["pytest>=8"]
 
 [project.scripts]

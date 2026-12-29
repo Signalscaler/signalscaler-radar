@@ -86,12 +86,15 @@ def score_run(client, ai_rows: list[dict], serp_rows: list[dict], weights: dict)
         "ai_citation_rate": _rate(ok_ai, "client_cited"),
         "serp_visibility": serp_vis,
     }
-    total_w = sum(weights.get(k, 0) for k in components) or 1
-    score = 100 * sum(components[k] * weights.get(k, 0) for k in components) / total_w
+    # A source that returned nothing is unknown, not zero: leave it out and share its weight.
+    components = {k: (v if (ok_serp if k == "serp_visibility" else ok_ai) else None) for k, v in components.items()}
+    known = [k for k, v in components.items() if v is not None]
+    total_w = sum(weights.get(k, 0) for k in known)
+    score = round(100 * sum(components[k] * weights.get(k, 0) for k in known) / total_w, 1) if total_w else None
 
     return {
-        "score": round(score, 1),
-        "components": {k: round(v, 3) for k, v in components.items()},
+        "score": score,
+        "components": {k: None if v is None else round(v, 3) for k, v in components.items()},
         "engines": engines,
         "share_of_voice": share_of_voice,
         "top_cited_domains": cited_domains.most_common(15),
@@ -109,7 +112,7 @@ def recommend(client, result: dict) -> list[str]:
             label = ENGINE_LABEL.get(e, e)
             out.append(f"{label}: brand appears in only {m['mention_rate']:.0%} of answers. Publish comparison and "
                        f"'best X in Y' pages and get listed on the sources {label} cites most.")
-    if c["ai_citation_rate"] < 0.1:
+    if c["ai_citation_rate"] is not None and c["ai_citation_rate"] < 0.1:
         out.append("Your own site is rarely cited. Add clear, quotable facts (prices, locations, FAQs) with "
                    "schema markup on key pages so AI engines can cite you directly.")
     own = client.domain

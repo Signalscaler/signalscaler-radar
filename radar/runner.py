@@ -47,7 +47,9 @@ def run_client(client: ClientConfig, *, use_mock: bool = False, max_prompts: int
             ans = EngineAnswer(engine=engine, prompt=prompt, error=str(exc)[:300])
         ans.market = market.country
         if not ans.error:
-            costs.add(engine, "prompt", token_cost(cfg, ans.input_tokens, ans.output_tokens), estimated=True,
+            exact = ans.cost_usd is not None
+            usd = ans.cost_usd if exact else token_cost(cfg, ans.input_tokens, ans.output_tokens, ans.searches)
+            costs.add(engine, "prompt", usd, estimated=not exact, searches=ans.searches,
                       model=ans.model, market=market.country, in_tok=ans.input_tokens, out_tok=ans.output_tokens)
         return ans
 
@@ -68,8 +70,9 @@ def run_client(client: ClientConfig, *, use_mock: bool = False, max_prompts: int
                 except Exception as exc:
                     log.warning("DataForSEO failed for %r: %s", kw, exc)
                     s = SerpResult(keyword=kw, country=m.country, error=str(exc)[:300])
-                costs.add("dataforseo", "serp_live_advanced", s.cost_usd, estimated=False,
-                          keyword=kw, market=m.country)
+                if s.cost_usd or not s.error:
+                    costs.add("dataforseo", "serp_live_advanced", s.cost_usd, estimated=False,
+                              keyword=kw, market=m.country)
                 serps.append(asdict(s))
 
     # Google AI Overviews count as an engine (the keyword is the "prompt").
@@ -101,12 +104,19 @@ def run_client(client: ClientConfig, *, use_mock: bool = False, max_prompts: int
     result["fixes"] = recommend(client, result)
     result["cost"] = costs.summary()
     result["gsc"] = gsc
+    failures: dict[str, list[str]] = {}
+    for r in [*ai_rows, *({"engine": "dataforseo", **s} for s in serps)]:
+        if r.get("error"):
+            failures.setdefault(r["engine"], []).append(r["error"])
+    result["failures"] = {k: {"count": len(v), "error": v[0]} for k, v in failures.items()}
     meta = {"client": client.slug, "name": client.name, "domain": client.domain, "run_id": run_id,
             "mock": use_mock, "prompts": len(prompts), "markets": [m.country for m in client.markets],
             "engines": client.engines}
     result["meta"] = meta
 
-    _write_jsonl(run_dir / "answers.jsonl", [asdict(a) for a in answers])
+    _write_jsonl(run_dir / "answers.jsonl", [{k: v for k, v in asdict(a).items() if k != "raw"} for a in answers])
+    _write_jsonl(run_dir / "raw.jsonl", [{"engine": a.engine, "prompt": a.prompt, "market": a.market, "raw": a.raw}
+                                         for a in answers if a.raw])
     _write_jsonl(run_dir / "ai_rows.jsonl", ai_rows)
     _write_jsonl(run_dir / "serp.jsonl", serps)
     (run_dir / "result.json").write_text(json.dumps(result, indent=2, default=str))

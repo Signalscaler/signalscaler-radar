@@ -44,9 +44,10 @@ class CostLog:
         }
 
 
-def token_cost(cfg: dict, input_tokens: int, output_tokens: int) -> float:
+def token_cost(cfg: dict, input_tokens: int, output_tokens: int, searches: int = 0) -> float:
     return (
         input_tokens / 1e6 * cfg.get("price_per_1m_input", 0)
         + output_tokens / 1e6 * cfg.get("price_per_1m_output", 0)
+        + searches * cfg.get("price_per_search", 0)
         + cfg.get("price_per_call", 0)
     )

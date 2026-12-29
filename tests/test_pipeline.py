@@ -59,3 +59,49 @@ def test_mock_run_end_to_end(tmp_path, monkeypatch):
     assert (tmp_path / "example" / "costs.mock.jsonl").exists()
     assert not (tmp_path / "example" / "costs.jsonl").exists()
     assert json.loads((tmp_path / "example" / "runs").glob("*/result.json").__next__().read_text())["meta"]["mock"]
+
+
+def test_perplexity_agent_api_shape():
+    from radar.engines.perplexity import parse
+    a = parse({"output": [
+        {"type": "search_results", "results": [{"url": "https://a.com/1"}, {"url": "https://a.com/1"}]},
+        {"type": "message", "content": [{"type": "output_text", "text": "Acme"}]}],
+        "usage": {"input_tokens": 10, "output_tokens": 5, "cost": {"total_cost": 0.00493},
+                  "tool_calls_details": {"search_web": {"invocation": 1}}}}, "p", "perplexity/sonar")
+    assert (a.text, a.citations, a.searches, a.cost_usd) == ("Acme", ["https://a.com/1"], 1, 0.00493)
+
+
+def test_no_auth_header_without_key(monkeypatch):
+    from radar.http import key_header
+    monkeypatch.delenv("X_KEY", raising=False)
+    assert key_header("X_KEY") == {}
+    monkeypatch.setenv("X_KEY", "k")
+    assert key_header("X_KEY", "x-goog-api-key", "") == {"x-goog-api-key": "k"}
+
+
+@pytest.mark.parametrize("body,calls", [("rate limited", 2), ("insufficient_quota", 1)])
+def test_retries_rate_limit_but_not_empty_account(body, calls):
+    import httpx
+    from radar.http import request_json
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        return httpx.Response(429, text=body) if len(seen) == 1 else httpx.Response(200, json={"ok": 1})
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    if calls == 1:
+        with pytest.raises(RuntimeError, match="insufficient_quota"):
+            request_json(http, "GET", "https://x.test", wait=0)
+    else:
+        assert request_json(http, "GET", "https://x.test", wait=0) == {"ok": 1}
+    assert len(seen) == calls
+
+
+def test_failed_source_is_unknown_not_zero(client):
+    from radar.scoring import score_run
+    row = {"engine": "chatgpt", "error": "", **analyse_answer("Acme", ["https://acme.com"], client)}
+    weights = {"ai_mention_rate": 0.35, "ai_position": 0.15, "ai_citation_rate": 0.2, "serp_visibility": 0.3}
+    r = score_run(client, [row], [{"keyword": "k", "country": "IN", "error": "403"}], weights)
+    assert r["score"] == 100 and r["components"]["serp_visibility"] is None
+    assert score_run(client, [], [], weights)["score"] is None
