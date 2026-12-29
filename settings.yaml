@@ -12,10 +12,11 @@ engines:
     price_per_1m_output: 2.50
     price_per_search: 0.0025     # web_search tool, $2.50 per 1,000
   gemini:
-    model: gemini-2.5-flash
+    model: gemini-3.5-flash-lite # gemini-2.5-flash is closed to new Google accounts
     price_per_1m_input: 0.30
     price_per_1m_output: 2.50
-    price_per_call: 0.035        # Google Search grounding fee (estimate)
+    price_per_search: 0.014      # Google Search grounding, per query; first 5,000 a month are free,
+                                 # so the log overstates Gemini cost until then
   google_aio:
     # Google AI Overviews are read from the DataForSEO SERP result; no extra call.
     source: dataforseo
