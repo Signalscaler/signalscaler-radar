@@ -105,3 +105,18 @@ def test_failed_source_is_unknown_not_zero(client):
     r = score_run(client, [row], [{"keyword": "k", "country": "IN", "error": "403"}], weights)
     assert r["score"] == 100 and r["components"]["serp_visibility"] is None
     assert score_run(client, [], [], weights)["score"] is None
+
+
+def test_gsc_top_queries_ranked_by_impressions_when_clicks_tie(monkeypatch):
+    import httpx
+    from radar.gsc import fetch_gsc
+    for k in ("GSC_SERVICE_ACCOUNT_JSON", "GSC_SERVICE_ACCOUNT_FILE"):
+        monkeypatch.delenv(k, raising=False)
+
+    def handler(req):
+        assert "sc-domain%3Aacme.com" in str(req.url)
+        rows = [{"keys": [k], "clicks": 0, "impressions": i, "ctr": 0, "position": 9} for k, i in (("a", 1), ("b", 50))]
+        return httpx.Response(200, json={"rows": rows})
+
+    g = fetch_gsc("sc-domain:acme.com", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert [q["query"] for q in g["top_queries"]] == ["b", "a"]

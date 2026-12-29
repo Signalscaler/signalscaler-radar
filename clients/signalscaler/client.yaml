@@ -22,7 +22,7 @@ markets:
     language_code: en
 engines: [chatgpt, perplexity, gemini, google_aio]
 search_console:
-  property: ""      # fill in from `radar gsc-sites`
+  property: "sc-domain:signalscaler.com"
   days: 28
 keywords:
   - ai marketing agency for saas

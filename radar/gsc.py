@@ -50,7 +50,9 @@ def fetch_gsc(property_url: str, days: int = 28, row_limit: int = 250, client: h
         return json_or_raise(http.post(url, json={**base, **extra}, headers=headers)).get("rows", [])
 
     totals = query()
-    rows = query(dimensions=["query"], rowLimit=row_limit)
+    # Google orders ties on clicks alphabetically, so fetch everything (max 25,000) and rank it here.
+    rows = query(dimensions=["query"], rowLimit=25000)
+    rows = sorted(rows, key=lambda r: (-r["clicks"], -r["impressions"]))[:row_limit]
     by_country = query(dimensions=["country"], rowLimit=25)
 
     t = totals[0] if totals else {}

@@ -8,6 +8,12 @@ def _pct(x) -> str:
     return f"{x:.0%}" if x is not None else "n/a"
 
 
+def _cell(s: str, limit: int = 80) -> str:
+    """Fit free text in a table cell: some Search Console queries are whole AI prompts."""
+    s = " ".join(s.split()).replace("|", "\\|")
+    return s if len(s) <= limit else s[:limit].rstrip("\\ ") + "…"
+
+
 def _num(x) -> str:
     return f"{x:.2f}" if x is not None else "n/a"
 
@@ -59,7 +65,7 @@ def render_markdown(client, r: dict) -> str:
               f"Avg position {g['position']:.1f}", "", "| Top query | Clicks | Impressions | Position |",
               "|---|---|---|---|"]
         for q in g["top_queries"][:15]:
-            L.append(f"| {q['query']} | {q['clicks']} | {q['impressions']} | {q['position']:.1f} |")
+            L.append(f"| {_cell(q['query'])} | {q['clicks']} | {q['impressions']} | {q['position']:.1f} |")
     elif g:
         L += ["", "## Search Console", "", f"Not available: {g['error']}"]
     L += ["", "## Recommended fixes", ""] + [f"{i}. {f}" for i, f in enumerate(r["fixes"], 1)]
