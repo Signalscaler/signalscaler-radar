@@ -15,6 +15,9 @@ class EngineAnswer:
     model: str = ""
     error: str = ""
     market: str = ""
+    searches: int = 0           # web searches the engine ran (billed separately)
+    cost_usd: float | None = None   # exact cost, when the API reports it
+    raw: dict = field(default_factory=dict, repr=False)
 
 
 def get_engine(name: str):

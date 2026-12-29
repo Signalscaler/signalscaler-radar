@@ -23,6 +23,7 @@ def main(argv=None):
     r.add_argument("--max-prompts", type=int)
     r.add_argument("--skip-gsc", action="store_true")
     sub.add_parser("list", help="list configured clients")
+    sub.add_parser("gsc-sites", help="Search Console properties the service account can read")
     c = sub.add_parser("costs", help="API spend per run for a client")
     c.add_argument("client")
     a = ap.parse_args(argv)
@@ -37,6 +38,10 @@ def main(argv=None):
         for slug in slugs:  # each client runs in isolation
             res = run_client(load_client(slug), use_mock=a.mock, max_prompts=a.max_prompts, skip_gsc=a.skip_gsc)
             print(f"{slug}: score {res['score']} · cost ${res['cost']['total_usd']} · {res['run_dir']}/report.md")
+    elif a.cmd == "gsc-sites":
+        from .gsc import list_sites
+        for s in list_sites():
+            print(f"{s['siteUrl']}  ({s['permissionLevel']})")
     elif a.cmd == "costs":
         path = client_data_dir(load_client(a.client).slug) / "costs.jsonl"
         runs = defaultdict(lambda: defaultdict(float))

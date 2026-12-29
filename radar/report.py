@@ -8,6 +8,16 @@ def _pct(x) -> str:
     return f"{x:.0%}" if x is not None else "n/a"
 
 
+def _cell(s: str, limit: int = 80) -> str:
+    """Fit free text in a table cell: some Search Console queries are whole AI prompts."""
+    s = " ".join(s.split()).replace("|", "\\|")
+    return s if len(s) <= limit else s[:limit].rstrip("\\ ") + "…"
+
+
+def _num(x) -> str:
+    return f"{x:.2f}" if x is not None else "n/a"
+
+
 def render_markdown(client, r: dict) -> str:
     m = r["meta"]
     L = [
@@ -16,14 +26,14 @@ def render_markdown(client, r: dict) -> str:
         f"Domain: {client.domain} · Run: {m['run_id']} · Markets: {', '.join(m['markets'])}"
         + (" · **MOCK DATA**" if m["mock"] else ""),
         "",
-        f"## Visibility score: {r['score']} / 100",
+        "## Visibility score: " + (f"{r['score']} / 100" if r["score"] is not None else "not enough data"),
         "",
         "| Component | Value |",
         "|---|---|",
         f"| Mentioned in AI answers | {_pct(r['components']['ai_mention_rate'])} |",
-        f"| Position score in AI answers | {r['components']['ai_position']:.2f} |",
+        f"| Position score in AI answers | {_num(r['components']['ai_position'])} |",
         f"| Own site cited by AI | {_pct(r['components']['ai_citation_rate'])} |",
-        f"| Google organic visibility | {r['components']['serp_visibility']:.2f} |",
+        f"| Google organic visibility | {_num(r['components']['serp_visibility'])} |",
         "",
         "## By AI engine",
         "",
@@ -55,16 +65,18 @@ def render_markdown(client, r: dict) -> str:
               f"Avg position {g['position']:.1f}", "", "| Top query | Clicks | Impressions | Position |",
               "|---|---|---|---|"]
         for q in g["top_queries"][:15]:
-            L.append(f"| {q['query']} | {q['clicks']} | {q['impressions']} | {q['position']:.1f} |")
+            L.append(f"| {_cell(q['query'])} | {q['clicks']} | {q['impressions']} | {q['position']:.1f} |")
     elif g:
         L += ["", "## Search Console", "", f"Not available: {g['error']}"]
     L += ["", "## Recommended fixes", ""] + [f"{i}. {f}" for i, f in enumerate(r["fixes"], 1)]
     c = r["cost"]
     L += ["", "## Run cost", "",
           f"Total ${c['total_usd']:.4f} over {c['calls']} calls"
-          + (" (LLM costs are estimates from settings.yaml)" if c["has_estimates"] else ""), ""]
+          + (" (some costs are estimates from settings.yaml)" if c["has_estimates"] else ""), ""]
     for p, v in c["by_provider"].items():
         L.append(f"- {p}: ${v:.4f}")
-    if r["errors"]:
-        L += ["", f"_{r['errors']} calls failed; see answers.jsonl and serp.jsonl._"]
+    if r.get("failures"):
+        L += ["", "## Missing data", "", "These calls failed, so the score leaves them out:", ""]
+        for src, f in r["failures"].items():
+            L.append(f"- {ENGINE_LABEL.get(src, 'Google results (DataForSEO)')}: {f['count']} failed. {f['error']}")
     return "\n".join(L) + "\n"

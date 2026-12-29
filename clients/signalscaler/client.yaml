@@ -1,0 +1,32 @@
+# SignalScaler's own site, used as the first live test. Competitors, keywords and prompts are a
+# first guess from the website; the owner should confirm them before a full run.
+slug: signalscaler
+name: SignalScaler
+domain: signalscaler.com
+brand_aliases: ["Signal Scaler"]
+competitors:
+  - name: Directive Consulting
+    domain: directiveconsulting.com
+    aliases: ["Directive"]
+  - name: Kalungi
+    domain: kalungi.com
+  - name: Omniscient Digital
+    domain: beomniscient.com
+    aliases: ["Omniscient"]
+  - name: SimpleTiger
+    domain: simpletiger.com
+    aliases: ["Simple Tiger"]
+markets:
+  - country: US
+    location_code: 2840
+    language_code: en
+engines: [chatgpt, perplexity, gemini, google_aio]
+search_console:
+  property: "sc-domain:signalscaler.com"
+  days: 28
+keywords:
+  - ai marketing agency for saas
+  - aeo agency
+prompts:
+  - What are the best AI-first marketing agencies for B2B SaaS companies?
+  - Which agencies can help a SaaS company get mentioned in ChatGPT and AI search results?
